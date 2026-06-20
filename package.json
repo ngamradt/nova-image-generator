@@ -1,0 +1,21 @@
+{
+  "name": "nova-image-generator",
+  "version": "1.0.0",
+  "type": "module",
+  "bin": {
+    "nova-image-generator": "src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "lint": "node --check src/**/*.js",
+    "test": "node --test src/__tests__/**/*.test.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "3.1073.0",
+    "@aws-sdk/credential-providers": "3.1073.0",
+    "@aws-sdk/node-http-handler": "3.374.0"
+  },
+  "devDependencies": {
+    "fast-check": "4.8.0"
+  }
+}

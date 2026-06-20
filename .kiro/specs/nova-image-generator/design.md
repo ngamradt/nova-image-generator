@@ -6,7 +6,7 @@
 
 ## Overview
 
-`nova-image-generator` is a Node.js command-line tool that generates images by invoking the Amazon Nova Canvas model through the AWS Bedrock Runtime API. Users supply a Markdown file whose content becomes the generation prompt, along with optional arguments that control dimensions, quality, style, seed, and other model parameters. The CLI writes the resulting PNG image(s) to a local output directory and prints the file paths and used seed to stdout.
+`nova-image-generator` is a Node.js command-line tool that generates images by invoking the Amazon Nova Canvas model through the AWS Bedrock Runtime API. Users supply a Markdown file whose content becomes the generation prompt — this is the only required argument. All other options have sensible defaults chosen to produce the largest possible, highest-quality PNG output without further configuration. The CLI writes the resulting PNG image(s) to a local output directory and prints the file paths and used seed to stdout.
 
 ### Key Design Goals
 
@@ -30,9 +30,9 @@ The `InvokeModelCommand` request body for `amazon.nova-canvas-v1:0` is:
     "style": "<optional style preset>"
   },
   "imageGenerationConfig": {
-    "width": 1024,
-    "height": 1024,
-    "quality": "standard",
+    "width": 2048,
+    "height": 2048,
+    "quality": "premium",
     "cfgScale": 6.5,
     "seed": 12345,
     "numberOfImages": 1
@@ -137,9 +137,9 @@ The `--help` flag is detected first; when present the function prints usage text
 | Flag | Short | Type | Default |
 |---|---|---|---|
 | `--output-dir` | `-o` | string | `process.cwd()` |
-| `--width` | — | string→number | 1024 |
-| `--height` | — | string→number | 1024 |
-| `--quality` | — | string | `standard` |
+| `--width` | — | string→number | 2048 |
+| `--height` | — | string→number | 2048 |
+| `--quality` | — | string | `premium` |
 | `--cfg-scale` | — | string→number | 6.5 |
 | `--seed` | — | string→number | null (random) |
 | `--style` | — | string | null |
@@ -273,11 +273,11 @@ main().catch(err => {
 
 ```js
 {
-  promptFile: string,         // Positional arg — path to .md file
+  promptFile: string,         // Positional arg — path to .md file (required)
   outputDir: string,          // --output-dir / -o (default: cwd)
-  width: number,              // --width (default: 1024)
-  height: number,             // --height (default: 1024)
-  quality: 'standard'|'premium', // --quality (default: 'standard')
+  width: number,              // --width (default: 2048)
+  height: number,             // --height (default: 2048)
+  quality: 'standard'|'premium', // --quality (default: 'premium')
   cfgScale: number,           // --cfg-scale (default: 6.5)
   seed: number | null,        // --seed (null = generate random)
   style: string | null,       // --style (null = omit from request)
@@ -615,10 +615,10 @@ Each test references the design property number it validates.
 | `args.unit.test.js` | All defaults applied when no flags given |
 | `args.unit.test.js` | `--output-dir` default is `process.cwd()` |
 | `args.unit.test.js` | `--region` default is `us-east-1` |
-| `args.unit.test.js` | `--quality` default is `standard` |
+| `args.unit.test.js` | `--quality` default is `premium` |
 | `args.unit.test.js` | `--cfg-scale` default is 6.5 |
 | `args.unit.test.js` | `--count` default is 1 |
-| `args.unit.test.js` | `--width`/`--height` defaults are 1024 |
+| `args.unit.test.js` | `--width`/`--height` defaults are 2048 |
 | `prompt.unit.test.js` | File not found throws descriptive error |
 | `prompt.unit.test.js` | Valid Markdown file is read and stripped correctly |
 | `bedrock.unit.test.js` | Client constructed with 300s timeout |

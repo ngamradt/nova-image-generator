@@ -1,0 +1,1 @@
+Generate an image of a fantasy castle on a large, tall green hill, with blue cloudy skies.

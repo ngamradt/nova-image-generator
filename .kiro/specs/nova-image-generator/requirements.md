@@ -2,7 +2,7 @@
 
 ## Introduction
 
-A Node.js CLI tool that generates images using the Amazon Nova Canvas model via the AWS Bedrock SDK. The CLI accepts a Markdown file containing the image generation prompt along with optional arguments that control image quality, dimensions, style, and other generation parameters. Generated images are written to a local output directory. The repository is structured following Node.js best practices and minimizes third-party dependencies.
+A Node.js CLI tool that generates images using the Amazon Nova Canvas model via the AWS Bedrock SDK. The CLI accepts a Markdown file containing the image generation prompt along with optional arguments that control image quality, dimensions, style, and other generation parameters. The only required argument is the path to the prompt Markdown file — all other arguments have sensible defaults chosen to produce the largest possible, highest-quality output without further configuration. Generated images are written as PNG files to a local output directory. The repository is structured following Node.js best practices and minimizes third-party dependencies.
 
 ## Glossary
 
@@ -25,11 +25,11 @@ A Node.js CLI tool that generates images using the Amazon Nova Canvas model via 
 
 ### Requirement 1: Accept a Markdown Prompt File
 
-**User Story:** As a developer, I want to pass a Markdown file as input to the CLI, so that I can manage and version-control my image generation prompts as structured text files.
+**User Story:** As a developer, I want to pass a Markdown file as the only required argument to the CLI, so that I can generate images immediately without needing to configure any other options.
 
 #### Acceptance Criteria
 
-1. THE CLI SHALL accept a positional argument specifying the path to a Markdown file.
+1. THE CLI SHALL accept a positional argument specifying the path to a Markdown file as the sole required argument; all other arguments SHALL be optional with defaults.
 2. WHEN the specified Markdown file exists and is readable, THE CLI SHALL parse the file contents and use the resulting plain text as the Prompt sent to Nova_Canvas.
 3. IF the specified Markdown file path does not exist, THEN THE CLI SHALL print an error message indicating the file was not found to stderr and exit with a non-zero exit code.
 4. IF the specified Markdown file is empty or contains only whitespace characters (spaces, tabs, newlines), THEN THE CLI SHALL print an error message indicating the file contains no content to stderr and exit with a non-zero exit code.
@@ -60,14 +60,14 @@ A Node.js CLI tool that generates images using the Amazon Nova Canvas model via 
 
 #### Acceptance Criteria
 
-1. THE CLI SHALL accept a `--width` argument specifying the image width in pixels. The default value SHALL be 1024.
-2. THE CLI SHALL accept a `--height` argument specifying the image height in pixels. The default value SHALL be 1024.
+1. THE CLI SHALL accept a `--width` argument specifying the image width in pixels. The default value SHALL be 2048.
+2. THE CLI SHALL accept a `--height` argument specifying the image height in pixels. The default value SHALL be 2048.
 3. IF the provided `--width` or `--height` value is not a positive integer evenly divisible by 16 (including non-numeric values such as `"abc"` or decimal values such as `"3.5"`), THEN THE CLI SHALL print an error message indicating the value must be a positive integer divisible by 16 to stderr and exit with a non-zero exit code.
 4. IF the provided `--width` or `--height` value is outside the range 320–4096 pixels (inclusive), THEN THE CLI SHALL print an error message indicating the value is out of the valid range (320–4096) to stderr and exit with a non-zero exit code.
 5. IF the ratio of the larger dimension to the smaller dimension exceeds 4:1, THEN THE CLI SHALL print an error message indicating the aspect ratio exceeds the maximum allowed 4:1 ratio to stderr and exit with a non-zero exit code.
 6. IF the product of `--width` and `--height` exceeds 4,194,304 pixels, THEN THE CLI SHALL print an error message indicating the total pixel count exceeds the maximum of 4,194,304 to stderr and exit with a non-zero exit code.
 7. WHEN Nova_Canvas returns the generated image, THE image dimensions SHALL match the requested `--width` and `--height` values.
-8. WHEN neither `--width` nor `--height` is provided, THE generated image SHALL be 1024×1024 pixels.
+8. WHEN neither `--width` nor `--height` is provided, THE generated image SHALL be 2048×2048 pixels.
 
 ---
 
@@ -77,9 +77,9 @@ A Node.js CLI tool that generates images using the Amazon Nova Canvas model via 
 
 #### Acceptance Criteria
 
-1. THE CLI SHALL accept a `--quality` argument. The accepted values SHALL be `standard` and `premium`. The default value SHALL be `standard`.
+1. THE CLI SHALL accept a `--quality` argument. The accepted values SHALL be `standard` and `premium`. The default value SHALL be `premium`.
 2. IF the provided `--quality` value is not `standard` or `premium` (comparison is case-sensitive), THEN THE CLI SHALL print an error message indicating the value is invalid and listing the accepted values (`standard`, `premium`) to stderr and exit with a non-zero exit code.
-3. WHEN `--quality` is not provided, THE CLI SHALL use `standard` as the quality value passed in the Nova_Canvas request.
+3. WHEN `--quality` is not provided, THE CLI SHALL use `premium` as the quality value passed in the Nova_Canvas request.
 
 ---
 
@@ -154,11 +154,11 @@ A Node.js CLI tool that generates images using the Amazon Nova Canvas model via 
 
 ### Requirement 10: Write Generated Images to Disk
 
-**User Story:** As a developer, I want each generated image written to a file in the output directory, so that I can use the images in downstream workflows.
+**User Story:** As a developer, I want each generated image written as a PNG file in the output directory, so that I can use the images in downstream workflows without any additional conversion.
 
 #### Acceptance Criteria
 
-1. WHEN Nova_Canvas returns one or more Base64-encoded images, THE CLI SHALL decode each image and write it as a PNG file to the Output_Directory.
+1. WHEN Nova_Canvas returns one or more Base64-encoded images, THE CLI SHALL decode each image and write it as a PNG file to the Output_Directory. PNG is the only supported output format.
 2. THE CLI SHALL name each Image_File using the pattern `<timestamp>-<index>.png`, where `<timestamp>` is the ISO 8601 date-time of the invocation (formatted as `YYYYMMDDTHHMMSS`) and `<index>` is a zero-based integer (e.g., `20240101T120000-0.png`).
 3. WHEN all Image_Files have been written, THE CLI SHALL print the absolute path of each Image_File to stdout.
 4. IF writing any Image_File fails due to a filesystem error, THEN THE CLI SHALL print an error message indicating the failed file path and the reason for failure to stderr and exit with a non-zero exit code.

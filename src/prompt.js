@@ -1,12 +1,15 @@
 import { readFile } from 'fs/promises';
 
+// Stability Image Ultra supports up to 10,000 characters for the prompt
+const PROMPT_MAX_LENGTH = 10_000;
+
 /**
  * Read a Markdown file, strip syntax, and return plain-text prompt.
  * Throws an Error for missing file, empty file, or empty post-strip content.
- * Prints a warning to stderr and truncates if the result exceeds 1024 chars.
+ * Prints a warning to stderr and truncates if the result exceeds 10,000 chars.
  *
  * @param {string} filePath - Absolute or relative path to the .md file
- * @returns {Promise<string>} Validated plain-text prompt (≤ 1024 chars)
+ * @returns {Promise<string>} Validated plain-text prompt (≤ 10,000 chars)
  */
 export async function loadPrompt(filePath) {
   // 1. Read file — throw descriptive error if not found
@@ -59,10 +62,10 @@ export async function loadPrompt(filePath) {
     throw new Error('No usable prompt content found after stripping Markdown syntax');
   }
 
-  // 5. Truncate to 1024 chars with warning if over limit
-  if (text.length > 1024) {
-    process.stderr.write('Warning: Prompt was truncated to 1024 characters\n');
-    text = text.slice(0, 1024);
+  // 5. Truncate with warning if over the model's limit
+  if (text.length > PROMPT_MAX_LENGTH) {
+    process.stderr.write(`Warning: Prompt was truncated to ${PROMPT_MAX_LENGTH} characters\n`);
+    text = text.slice(0, PROMPT_MAX_LENGTH);
   }
 
   return text;

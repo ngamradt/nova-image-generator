@@ -1,86 +1,79 @@
-import { describe, it, mock } from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 
-// ─── Helpers ────────────────────────────────────────────────────────────────
-
-// Import the pure buildRequestBody separately — no SDK call needed for these.
+// Import the pure buildRequestBody — no SDK call needed for these tests.
 import { buildRequestBody } from '../bedrock.js';
 
 const BASE_PARAMS = {
   prompt: 'a scenic mountain landscape',
-  width: 1024,
-  height: 1024,
-  quality: 'premium',
-  cfgScale: 6.5,
+  aspectRatio: '1:1',
+  outputFormat: 'png',
   seed: 42,
-  count: 1,
-  region: 'us-east-1',
+  region: 'us-west-2',
 };
 
 // ─── buildRequestBody unit tests ────────────────────────────────────────────
 
 describe('buildRequestBody', () => {
-  it('produces the correct taskType and top-level shape', () => {
+  it('includes prompt at top level', () => {
     const body = buildRequestBody({ ...BASE_PARAMS });
-    assert.equal(body.taskType, 'TEXT_IMAGE');
-    assert.ok(body.textToImageParams);
-    assert.ok(body.imageGenerationConfig);
+    assert.equal(body.prompt, 'a scenic mountain landscape');
   });
 
-  it('maps prompt to textToImageParams.text', () => {
-    const body = buildRequestBody({ ...BASE_PARAMS, prompt: 'hello world' });
-    assert.equal(body.textToImageParams.text, 'hello world');
+  it('sets mode to text-to-image', () => {
+    const body = buildRequestBody({ ...BASE_PARAMS });
+    assert.equal(body.mode, 'text-to-image');
   });
 
-  it('maps count to imageGenerationConfig.numberOfImages', () => {
-    const body = buildRequestBody({ ...BASE_PARAMS, count: 3 });
-    assert.equal(body.imageGenerationConfig.numberOfImages, 3);
+  it('includes aspect_ratio in the request body', () => {
+    const body = buildRequestBody({ ...BASE_PARAMS, aspectRatio: '16:9' });
+    assert.equal(body.aspect_ratio, '16:9');
   });
 
-  it('maps cfgScale to imageGenerationConfig.cfgScale', () => {
-    const body = buildRequestBody({ ...BASE_PARAMS, cfgScale: 8.0 });
-    assert.equal(body.imageGenerationConfig.cfgScale, 8.0);
+  it('includes aspect_ratio when a non-default value is provided', () => {
+    const body = buildRequestBody({ ...BASE_PARAMS, aspectRatio: '9:16' });
+    assert.equal(body.aspect_ratio, '9:16');
   });
 
-  it('omits negativeText when negativePrompt is null', () => {
+  it('includes output_format in lowercase', () => {
+    const body = buildRequestBody({ ...BASE_PARAMS, outputFormat: 'png' });
+    assert.equal(body.output_format, 'png');
+  });
+
+  it('includes output_format as jpeg when jpeg is requested', () => {
+    const body = buildRequestBody({ ...BASE_PARAMS, outputFormat: 'jpeg' });
+    assert.equal(body.output_format, 'jpeg');
+  });
+
+  it('omits seed when seed is null', () => {
+    const body = buildRequestBody({ ...BASE_PARAMS, seed: null });
+    assert.equal(Object.prototype.hasOwnProperty.call(body, 'seed'), false);
+  });
+
+  it('omits seed when seed is 0 (means random in Stability API)', () => {
+    const body = buildRequestBody({ ...BASE_PARAMS, seed: 0 });
+    assert.equal(Object.prototype.hasOwnProperty.call(body, 'seed'), false);
+  });
+
+  it('includes seed when a non-zero value is provided', () => {
+    const body = buildRequestBody({ ...BASE_PARAMS, seed: 99 });
+    assert.equal(body.seed, 99);
+  });
+
+  it('omits negative_prompt when negativePrompt is null', () => {
     const body = buildRequestBody({ ...BASE_PARAMS, negativePrompt: null });
-    assert.equal(Object.prototype.hasOwnProperty.call(body.textToImageParams, 'negativeText'), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(body, 'negative_prompt'), false);
   });
 
-  it('omits negativeText when negativePrompt is undefined', () => {
+  it('omits negative_prompt when negativePrompt is undefined', () => {
     const body = buildRequestBody({ ...BASE_PARAMS });
-    assert.equal(Object.prototype.hasOwnProperty.call(body.textToImageParams, 'negativeText'), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(body, 'negative_prompt'), false);
   });
 
-  it('includes negativeText when negativePrompt is provided', () => {
+  it('includes negative_prompt when negativePrompt is provided', () => {
     const body = buildRequestBody({ ...BASE_PARAMS, negativePrompt: 'blurry, dark' });
-    assert.equal(body.textToImageParams.negativeText, 'blurry, dark');
-  });
-
-  it('omits style when style is null', () => {
-    const body = buildRequestBody({ ...BASE_PARAMS, style: null });
-    assert.equal(Object.prototype.hasOwnProperty.call(body.textToImageParams, 'style'), false);
-  });
-
-  it('omits style when style is undefined', () => {
-    const body = buildRequestBody({ ...BASE_PARAMS });
-    assert.equal(Object.prototype.hasOwnProperty.call(body.textToImageParams, 'style'), false);
-  });
-
-  it('includes style when style is provided', () => {
-    const body = buildRequestBody({ ...BASE_PARAMS, style: 'PHOTOREALISM' });
-    assert.equal(body.textToImageParams.style, 'PHOTOREALISM');
-  });
-
-  it('includes both negativeText and style when both are provided', () => {
-    const body = buildRequestBody({
-      ...BASE_PARAMS,
-      negativePrompt: 'ugly, distorted',
-      style: 'FLAT_VECTOR_ILLUSTRATION',
-    });
-    assert.equal(body.textToImageParams.negativeText, 'ugly, distorted');
-    assert.equal(body.textToImageParams.style, 'FLAT_VECTOR_ILLUSTRATION');
+    assert.equal(body.negative_prompt, 'blurry, dark');
   });
 });
 
@@ -88,28 +81,21 @@ describe('buildRequestBody', () => {
 // Feature: nova-image-generator, Property 13: Optional request fields are included iff provided, omitted otherwise
 
 describe('Property 13: optional fields present iff provided', () => {
-  it('style and negativeText appear iff their params are supplied', () => {
+  it('negative_prompt appears iff negativePrompt param is supplied', () => {
     fc.assert(
       fc.property(
         fc.record({
-          style: fc.option(fc.constantFrom(
-            '3D_ANIMATED_FAMILY_FILM', 'PHOTOREALISM', 'FLAT_VECTOR_ILLUSTRATION',
-          ), { nil: null }),
           negativePrompt: fc.option(
             fc.string({ minLength: 1, maxLength: 100 }).filter(s => s.trim().length > 0),
             { nil: null },
           ),
         }),
-        ({ style, negativePrompt }) => {
-          const body = buildRequestBody({ ...BASE_PARAMS, style, negativePrompt });
-          const hasStyle = Object.prototype.hasOwnProperty.call(body.textToImageParams, 'style');
-          const hasNegText = Object.prototype.hasOwnProperty.call(body.textToImageParams, 'negativeText');
+        ({ negativePrompt }) => {
+          const body = buildRequestBody({ ...BASE_PARAMS, negativePrompt });
+          const hasNegPrompt = Object.prototype.hasOwnProperty.call(body, 'negative_prompt');
 
-          assert.equal(hasStyle, style != null);
-          assert.equal(hasNegText, negativePrompt != null);
-
-          if (style != null) assert.equal(body.textToImageParams.style, style);
-          if (negativePrompt != null) assert.equal(body.textToImageParams.negativeText, negativePrompt);
+          assert.equal(hasNegPrompt, negativePrompt != null);
+          if (negativePrompt != null) assert.equal(body.negative_prompt, negativePrompt);
         }
       ),
       { numRuns: 100 }
@@ -121,13 +107,13 @@ describe('Property 13: optional fields present iff provided', () => {
 // Feature: nova-image-generator, Property 14: Valid negative prompts are passed through to the request body
 
 describe('Property 14: negative prompt round-trips to request body', () => {
-  it('any valid negativePrompt appears verbatim as negativeText', () => {
+  it('any valid negativePrompt appears verbatim as negative_prompt', () => {
     fc.assert(
       fc.property(
         fc.string({ minLength: 1, maxLength: 1024 }).filter(s => s.trim().length > 0),
         (negativePrompt) => {
           const body = buildRequestBody({ ...BASE_PARAMS, negativePrompt });
-          assert.equal(body.textToImageParams.negativeText, negativePrompt);
+          assert.equal(body.negative_prompt, negativePrompt);
         }
       ),
       { numRuns: 100 }

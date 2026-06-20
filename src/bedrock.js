@@ -2,68 +2,62 @@ import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedroc
 import { fromIni } from '@aws-sdk/credential-providers';
 import { NodeHttpHandler } from '@aws-sdk/node-http-handler';
 
-const MODEL_ID = 'amazon.nova-canvas-v1:0';
+const MODEL_ID = 'stability.stable-image-ultra-v1:1';
 
 /**
- * Build the Nova Canvas request body, omitting optional fields when not provided.
+ * Build the Stability Image Ultra request body, omitting optional fields when not provided.
  *
  * @param {{
  *   prompt: string,
  *   negativePrompt?: string | null,
- *   style?: string | null,
- *   width: number,
- *   height: number,
- *   quality: string,
- *   cfgScale: number,
- *   seed: number,
- *   count: number
+ *   aspectRatio?: string,
+ *   outputFormat?: string,
+ *   seed?: number | null
  * }} params
- * @returns {object} Nova Canvas request body
+ * @returns {object} Stability Image Ultra request body
  */
-export function buildRequestBody({ prompt, negativePrompt, style, width, height, quality, cfgScale, seed, count }) {
-  const textToImageParams = { text: prompt };
-
-  // Only include optional fields when explicitly provided
-  if (negativePrompt != null) {
-    textToImageParams.negativeText = negativePrompt;
-  }
-  if (style != null) {
-    textToImageParams.style = style;
-  }
-
-  return {
-    taskType: 'TEXT_IMAGE',
-    textToImageParams,
-    imageGenerationConfig: {
-      width,
-      height,
-      quality,
-      cfgScale,
-      seed,
-      numberOfImages: count,
-    },
+export function buildRequestBody({ prompt, negativePrompt, aspectRatio, outputFormat, seed }) {
+  const body = {
+    prompt,
+    mode: 'text-to-image',
   };
+
+  if (aspectRatio != null) {
+    body.aspect_ratio = aspectRatio;
+  }
+
+  if (outputFormat != null) {
+    body.output_format = outputFormat.toLowerCase();
+  }
+
+  // A seed of 0 means "random" in the Stability API, so only include it when
+  // the user explicitly supplied a non-zero value.
+  if (seed != null && seed !== 0) {
+    body.seed = seed;
+  }
+
+  if (negativePrompt != null) {
+    body.negative_prompt = negativePrompt;
+  }
+
+  return body;
 }
 
 /**
- * Invoke the Nova Canvas model and return decoded image buffers.
+ * Invoke the Stability Image Ultra model and return a decoded image buffer.
  *
  * @param {{
  *   prompt: string,
  *   negativePrompt?: string | null,
- *   style?: string | null,
- *   width: number,
- *   height: number,
- *   quality: string,
- *   cfgScale: number,
- *   seed: number,
- *   count: number,
+ *   aspectRatio?: string,
+ *   outputFormat?: string,
+ *   seed?: number | null,
  *   region: string,
  *   profile?: string | null
  * }} params
- * @returns {Promise<Buffer[]>} Array of PNG image buffers (length = count)
+ * @returns {Promise<{ image: Buffer, seed: number }>} Decoded image buffer and seed used
  */
-export async function generateImages(params) {
+export async function generateImage(params) {
   const { region, profile } = params;
 
   const clientConfig = {
@@ -100,10 +94,14 @@ export async function generateImages(params) {
   // Parse the Uint8Array response body
   const response = JSON.parse(Buffer.from(rawBody).toString('utf8'));
 
-  if (response.error) {
-    const { code = 'UnknownError', message = response.error } = response.error;
-    throw new Error(`Bedrock API error [${code}]: ${message}`);
+  // Check for content-filter or inference errors via finish_reasons
+  const finishReason = response.finish_reasons?.[0];
+  if (finishReason != null) {
+    throw new Error(`Bedrock API error: ${finishReason}`);
   }
 
-  return response.images.map(b64 => Buffer.from(b64, 'base64'));
+  const imageBuffer = Buffer.from(response.images[0], 'base64');
+  const usedSeed = response.seeds?.[0] ?? params.seed ?? 0;
+
+  return { image: imageBuffer, seed: usedSeed };
 }

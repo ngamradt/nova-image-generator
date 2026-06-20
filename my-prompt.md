@@ -1,1 +1,1 @@
-Generate an image of a fantasy castle on a large, tall green hill, with blue cloudy skies.
+Generate an image of a fantasy castle on a large, tall green hill, with blue cloudy skies.  Also, the road to the castle should have extreme zig-zagging along the hill to make it comfortable for those trying to reach the castle.  Oh, and there should be a UFO in the sky.

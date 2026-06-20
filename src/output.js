@@ -13,19 +13,20 @@ export function formatTimestamp() {
 }
 
 /**
- * Write image buffers as PNG files to the output directory.
+ * Write an image buffer to the output directory.
  * Creates the directory if it does not exist.
  *
- * @param {Buffer[]} images - PNG image buffers
+ * @param {Buffer} image - Image buffer (PNG or JPEG)
  * @param {string} outputDir - Target directory path
  * @param {string} timestamp - Timestamp string (YYYYMMDDTHHMMSS)
- * @returns {Promise<string[]>} Absolute paths of written files
+ * @param {string} [ext='png'] - File extension without leading dot
+ * @returns {Promise<string>} Absolute path of the written file
  */
-export async function writeImages(images, outputDir, timestamp) {
+export async function writeImage(image, outputDir, timestamp, ext = 'png') {
   // Create output directory (no-op if it already exists)
   try {
     await fs.mkdir(outputDir, { recursive: true });
-  } catch (err) {
+  } catch {
     throw new Error(`Could not create output directory: ${outputDir}`);
   }
 
@@ -33,7 +34,7 @@ export async function writeImages(images, outputDir, timestamp) {
   let stat;
   try {
     stat = await fs.stat(outputDir);
-  } catch (err) {
+  } catch {
     throw new Error(`Could not create output directory: ${outputDir}`);
   }
 
@@ -44,26 +45,19 @@ export async function writeImages(images, outputDir, timestamp) {
   // Validate that the directory is writable
   try {
     await fs.access(outputDir, fs.constants.W_OK);
-  } catch (err) {
+  } catch {
     throw new Error(`Output directory is not writable: ${outputDir}`);
   }
 
-  // Write each buffer as a PNG file
-  const absolutePaths = [];
+  const filename = `${timestamp}.${ext}`;
+  const filePath = path.join(outputDir, filename);
+  const absolutePath = path.resolve(filePath);
 
-  for (let index = 0; index < images.length; index++) {
-    const filename = `${timestamp}-${index}.png`;
-    const filePath = path.join(outputDir, filename);
-    const absolutePath = path.resolve(filePath);
-
-    try {
-      await fs.writeFile(filePath, images[index]);
-    } catch (err) {
-      throw new Error(`Failed to write image file ${absolutePath}: ${err.message}`);
-    }
-
-    absolutePaths.push(absolutePath);
+  try {
+    await fs.writeFile(filePath, image);
+  } catch (err) {
+    throw new Error(`Failed to write image file ${absolutePath}: ${err.message}`);
   }
 
-  return absolutePaths;
+  return absolutePath;
 }
